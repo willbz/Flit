@@ -1,0 +1,75 @@
+{
+  "name": "flit",
+  "version-semver": "0.1.0",
+  "builtin-baseline": "04a9d8e5212d01ee1dd9478eadd9caade4f8b0d4",
+  "overrides": [
+    {
+      "name": "sdl3",
+      "version": "3.2.28"
+    }
+  ],
+  "dependencies": [
+    "glm",
+    "spdlog"
+  ],
+  "features": {
+    "sdl": {
+      "description": "Build the Flit sdl system",
+      "dependencies": [
+        {
+          "name": "sdl3",
+          "features": [
+            "vulkan"
+          ]
+        },
+        {
+          "name": "sdl3",
+          "features": [
+            "x11",
+            "wayland"
+          ],
+          "platform": "linux"
+        }
+      ]
+    },
+    "image": {
+      "description": "Build the Flit image utilities",
+      "dependencies": [
+        "stb"
+      ]
+    },
+    "audio": {
+      "description": "Build the Flit audio system",
+      "dependencies": [
+        "miniaudio"
+      ]
+    },
+    "imgui": {
+      "description": "Build the Flit ImGui Vulkan integration",
+      "dependencies": [
+        {
+          "name": "imgui",
+          "features": [
+            "sdl3-binding",
+            "vulkan-binding"
+          ]
+        }
+      ]
+    },
+    "vulkan": {
+      "description": "Build the Flit vulkan system",
+      "dependencies": [
+        "vulkan",
+        {
+          "name" : "vulkan-loader",
+          "features": ["wayland"],
+          "platform": "linux"
+        },
+        "vulkan-utility-libraries",
+        "vulkan-memory-allocator",
+        "vk-bootstrap",
+        "fastgltf"
+      ]
+    }
+  }
+}

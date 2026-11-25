@@ -1,0 +1,312 @@
+﻿{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "common",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_TOOLCHAIN_FILE": "$penv{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_MANIFEST_MODE": "ON"
+      }
+    },
+    {
+      "name": "core",
+      "hidden": true,
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "",
+        "FLIT_BUILD_COLLISION": "OFF",
+        "FLIT_BUILD_IMAGE": "OFF",
+        "FLIT_BUILD_EVENT_SYSTEM": "OFF",
+        "FLIT_BUILD_SDL_SYSTEM": "OFF",
+        "FLIT_BUILD_AUDIO_SYSTEM": "OFF",
+        "FLIT_BUILD_IMGUI_SYSTEM": "OFF",
+        "FLIT_BUILD_VULKAN_SYSTEM": "OFF",
+        "FLIT_BUILD_EXAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "full",
+      "hidden": true,
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "sdl;image;audio;imgui;vulkan",
+        "FLIT_BUILD_COLLISION": "ON",
+        "FLIT_BUILD_IMAGE": "ON",
+        "FLIT_BUILD_EVENT_SYSTEM": "ON",
+        "FLIT_BUILD_SDL_SYSTEM": "ON",
+        "FLIT_BUILD_AUDIO_SYSTEM": "ON",
+        "FLIT_BUILD_IMGUI_SYSTEM": "ON",
+        "FLIT_BUILD_VULKAN_SYSTEM": "ON",
+        "FLIT_BUILD_EXAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "inherits": "common",
+      "generator": "Ninja",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-linux"
+      }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "common",
+      "generator": "Visual Studio 17 2022",
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-windows"
+      }
+    },
+    {
+      "name": "macos",
+      "hidden": true,
+      "inherits": "common",
+      "generator": "Ninja",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "linux-core-debug",
+      "displayName": "Linux | Core | Debug",
+      "description": "Build only Flit Core",
+      "inherits": [
+        "linux",
+        "core"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-full-debug",
+      "displayName": "Linux | Full | Debug",
+      "description": "Build all Flit Systems in debug",
+      "inherits": [
+        "linux",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "linux-full-release",
+      "displayName": "Linux | Full | Release",
+      "description": "Build all Flit Systems in release",
+
+      "inherits": [
+        "linux",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "windows-core-debug",
+      "displayName": "Windows | Core | Debug",
+      "description": "Build only Flit Core",
+      "inherits": [
+        "windows",
+        "core"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "windows-full-debug",
+      "displayName": "Windows | Full | Debug",
+      "description": "Build all Flit Systems in debug",
+      "inherits": [
+        "windows",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "windows-full-release",
+      "displayName": "Windows | Full | Release",
+      "description": "Build all Flit Systems in release",
+      "inherits": [
+        "windows",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-core-debug",
+      "displayName": "macOS | Core | Debug",
+      "description": "Build core Flit Systems in debug",
+      "inherits": [
+        "macos",
+        "core"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "macos-full-debug",
+      "displayName": "macOS | Full | Debug",
+      "description": "Build Flit in debug",
+      "inherits": [
+        "macos",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "macos-full-release",
+      "displayName": "macOS | Full | Release",
+      "description": "Build Flit in release",
+      "inherits": [
+        "macos",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-core-debug",
+      "configurePreset": "linux-core-debug",
+      "jobs": 0
+    },
+    {
+      "name": "linux-core-debug-install",
+      "configurePreset": "linux-core-debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "linux-full-debug",
+      "configurePreset": "linux-full-debug",
+      "jobs": 0
+    },
+    {
+      "name": "linux-full-debug-install",
+      "configurePreset": "linux-full-debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "linux-full-release",
+      "configurePreset": "linux-full-release",
+      "jobs": 0
+    },
+    {
+      "name": "linux-full-release-install",
+      "configurePreset": "linux-full-release",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "windows-core-debug",
+      "configurePreset": "windows-core-debug",
+      "configuration": "Debug",
+      "jobs": 0
+    },
+    {
+      "name": "windows-core-debug-install",
+      "configurePreset": "windows-core-debug",
+      "configuration": "Debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "windows-full-debug",
+      "configurePreset": "windows-full-debug",
+      "configuration": "Debug",
+      "jobs": 0
+    },
+    {
+      "name": "windows-full-debug-install",
+      "configurePreset": "windows-full-debug",
+      "configuration": "Debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "windows-full-release",
+      "configurePreset": "windows-full-release",
+      "configuration": "Release",
+      "jobs": 0
+    },
+    {
+      "name": "windows-full-release-install",
+      "configurePreset": "windows-full-release",
+      "configuration": "Release",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "macos-core-debug",
+      "configurePreset": "macos-core-debug",
+      "jobs": 0
+    },
+    {
+      "name": "macos-core-debug-install",
+      "configurePreset": "macos-core-debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "macos-full-debug",
+      "configurePreset": "macos-full-debug",
+      "jobs": 0
+    },
+    {
+      "name": "macos-full-debug-install",
+      "configurePreset": "macos-full-debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "macos-full-release",
+      "configurePreset": "macos-full-release",
+      "jobs": 0
+    },
+    {
+      "name": "macos-full-release-install",
+      "configurePreset": "macos-full-release",
+      "targets": ["install"],
+      "jobs": 0
+    }
+  ]
+}

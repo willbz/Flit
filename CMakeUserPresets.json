@@ -1,0 +1,57 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "linux-to-windows",
+      "hidden": true,
+      "inherits": "common",
+      "generator": "Ninja",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x64-mingw-static",
+        "VCPKG_HOST_TRIPLET": "x64-linux",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/mingw-w64-x64.cmake"
+      }
+    },
+    {
+      "name": "windows-mingw-core-debug",
+      "displayName": "Linux -> Windows | MinGW | Core | Debug",
+      "inherits": [
+        "linux-to-windows",
+        "core"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "windows-mingw-full-release",
+      "displayName": "Linux -> Windows | MinGW | Full | Release",
+      "inherits": [
+        "linux-to-windows",
+        "full"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-mingw-core-debug",
+      "configurePreset": "windows-mingw-core-debug",
+      "targets": ["install"],
+      "jobs": 0
+    },
+    {
+      "name": "windows-mingw-full-release",
+      "configurePreset": "windows-mingw-full-release",
+      "targets": ["install"],
+      "jobs": 0
+    }
+  ]
+}
