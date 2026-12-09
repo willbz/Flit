@@ -14,7 +14,6 @@ namespace Flit {
     ImageData LoadImageRGBA8(const std::filesystem::path& path) {
         int width, height, channels;
 
-        stbi_set_flip_vertically_on_load(true);
         stbi_uc* pixels = stbi_load(path.string().c_str(), &width, &height, &channels, STBI_rgb_alpha);
         if (!pixels) {
             throw std::runtime_error("Failed to load image: " + path.string());

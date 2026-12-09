@@ -8,6 +8,7 @@
 #include <span>
 #include <vector>
 #include <filesystem>
+#include <optional>
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
@@ -90,6 +91,54 @@ namespace Flit {
         std::size_t size = 0;
     };
 
+    struct TextureBinding {
+        TextureHandle texture{};
+        glm::vec2 uvOffset{0.0f};
+        glm::vec2 uvScale{1.0f};
+
+        [[nodiscard]] TextureBinding Flipped(bool horizontal, bool vertical) const {
+            auto result = *this;
+            if (horizontal) {
+                result.uvOffset.x += result.uvScale.x;
+                result.uvScale.x = -result.uvScale.x;
+            }
+            if (vertical) {
+                result.uvOffset.y += result.uvScale.y;
+                result.uvScale.y = -result.uvScale.y;
+            }
+            return result;
+        }
+    };
+
+    enum class BlendMode {
+        Opaque,
+        Alpha,
+        Additive
+    };
+
+    enum class TextureFilter {
+        Nearest,
+        Linear
+    };
+
+    struct MaterialDesc {
+        TextureBinding baseColor{};
+        glm::vec4 tint{1.0f};
+        BlendMode blendMode = BlendMode::Alpha;
+        TextureFilter filter = TextureFilter::Nearest;
+        bool depthTest = false;
+        bool depthWrite = false;
+    };
+
+    struct QuadRenderItem {
+        MaterialHandle material{};
+        glm::mat4 transform{1.0f};
+        glm::vec2 size{1.0f};
+        glm::vec2 pivot{0.5f};
+        glm::vec4 tint{1.0f};
+        std::optional<TextureBinding> baseColorOverride{};
+    };
+
     // Scene / View State -------------------------------------------
 
     struct RenderView {
@@ -110,6 +159,7 @@ namespace Flit {
         MeshHandle mesh;
         MaterialHandle material;
         glm::mat4 transform{1.0f};
+        std::optional<TextureBinding> baseColorOverride{};
     };
 
     struct ModelRenderItem {

@@ -24,6 +24,10 @@ namespace Flit {
         virtual TextureHandle CreateTexture(const TextureDesc& desc) = 0;
         virtual void DestroyTexture(TextureHandle texture) = 0;
 
+        virtual MaterialHandle CreateMaterial(const MaterialDesc& desc) = 0;
+        virtual void DestroyMaterial(MaterialHandle material) = 0;
+        virtual void SubmitQuad(const QuadRenderItem& item) = 0;
+
         virtual BufferHandle CreateBuffer(
             BufferBindingType type,
             std::size_t size,

@@ -135,6 +135,13 @@ namespace {
 		return VK_FORMAT_R32G32B32_SFLOAT;
 	}
 
+	struct alignas(16) TexturedPushConstants {
+		glm::mat4 clipFromLocal{1.0f};
+		glm::vec4 tint{1.0f};
+		glm::vec4 uvTransform{0.0f, 0.0f, 1.0f, 1.0f};
+		VkDeviceAddress vertexBuffer = 0;
+	};
+
 }
 
 namespace Flit::Vulkan {
@@ -390,6 +397,159 @@ void VulkanRenderer::DestroyTexture(const Flit::TextureHandle handle) {
 
 	 destroy_image(resource->image);
 	 textureResources_[handle.id - 1].reset();
+}
+
+Flit::MaterialHandle VulkanRenderer::CreateMaterial(const Flit::MaterialDesc& desc) {
+	if (desc.depthWrite && !desc.depthTest) {
+		throw std::invalid_argument(
+			"Material depthWrite requires depthTest"
+		);
+	}
+
+	if (desc.baseColor.texture.IsValid() && !FindTexture(desc.baseColor.texture)) {
+		throw std::invalid_argument(
+			"CreateMaterial received and invalid texture handle"
+		);
+	}
+
+	MaterialResource resource{};
+	resource.textured = desc;
+
+	VkShaderModule vertex = VK_NULL_HANDLE;
+	VkShaderModule fragment = VK_NULL_HANDLE;
+
+	try {
+		DescriptorLayoutBuilder layoutBuilder;
+		layoutBuilder.add_binding(
+			0,
+			VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+		);
+		resource.textureLayout = layoutBuilder.build(
+			_device,
+			VK_SHADER_STAGE_FRAGMENT_BIT
+		);
+
+		const std::array layouts{resource.textureLayout};
+		resource.layout = CreateGraphicsPipelineLayout(
+			layouts,
+			VK_SHADER_STAGE_VERTEX_BIT,
+			sizeof(TexturedPushConstants)
+		);
+
+		vertex = CreateShaderModule(
+			_device,
+			Flit::Vulkan::Detail::TexturedVertexShader
+		);
+		fragment = CreateShaderModule(
+			_device,
+			Flit::Vulkan::Detail::TexturedFragmentShader
+		);
+
+		PipelineBuilder builder;
+		builder.set_shaders(vertex, fragment);
+		builder.set_input_topology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+		builder.set_polygon_mode(VK_POLYGON_MODE_FILL);
+		builder.set_cull_mode(VK_CULL_MODE_NONE, VK_FRONT_FACE_CLOCKWISE);
+		builder.set_multisampling_none();
+
+		switch (desc.blendMode) {
+			case Flit::BlendMode::Opaque:
+				builder.disable_blending();
+				break;
+			case Flit::BlendMode::Alpha:
+				builder.enable_blending_alphablend();
+				builder._colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+				break;
+			case Flit::BlendMode::Additive:
+				builder.enable_blending_additive();
+				break;
+		}
+
+		if (desc.depthTest) {
+			builder.enable_depthtest(
+				desc.depthWrite,
+				VK_COMPARE_OP_GREATER_OR_EQUAL
+			);
+		} else {
+			builder.disable_depthtest();
+		}
+
+		builder.set_color_attachment_format(_drawImage.imageFormat);
+		builder.set_depth_format(_depthImage.imageFormat);
+		builder._pipelineLayout = resource.layout;
+		builder._vertexInputInfo = {
+			.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO
+		};
+
+		resource.pipeline = builder.build_pipeline(_device);
+		if (resource.pipeline == VK_NULL_HANDLE) {
+			throw std::runtime_error(
+				"Failed to create textured pipeline"
+			);
+		}
+
+		materialResources_.emplace_back(resource);
+	} catch (...) {
+		if (resource.pipeline != VK_NULL_HANDLE) {
+			vkDestroyPipeline(_device, resource.pipeline, nullptr);
+		}
+		if (resource.layout != VK_NULL_HANDLE) {
+			vkDestroyPipelineLayout(_device, resource.layout, nullptr);
+		}
+		if (resource.textureLayout != VK_NULL_HANDLE) {
+			vkDestroyDescriptorSetLayout(_device, resource.textureLayout, nullptr);
+		}
+		if (fragment != VK_NULL_HANDLE) {
+			vkDestroyShaderModule(_device, fragment, nullptr);
+		}
+		if (vertex != VK_NULL_HANDLE) {
+			vkDestroyShaderModule(_device, vertex, nullptr);
+		}
+		throw;
+	}
+
+	vkDestroyShaderModule(_device, fragment, nullptr);
+	vkDestroyShaderModule(_device, vertex, nullptr);
+
+	return Flit::MaterialHandle{
+		.id = static_cast<std::uint32_t>(materialResources_.size())
+	};
+}
+
+void VulkanRenderer::DestroyMaterial(Flit::MaterialHandle material) {
+	const auto* resource = FindMaterial(material);
+	if (!resource || !resource->textured.has_value()) {
+		return;
+	}
+
+	// TODO: Replace with deferred destruction later
+	VK_CHECK(vkDeviceWaitIdle(_device));
+
+	vkDestroyPipeline(_device, resource->pipeline, nullptr);
+	vkDestroyPipelineLayout(_device, resource->layout, nullptr);
+	vkDestroyDescriptorSetLayout(_device, resource->textureLayout, nullptr);
+	materialResources_[material.id - 1].reset();
+}
+
+void VulkanRenderer::SubmitQuad(const Flit::QuadRenderItem& item) {
+	const auto* material = FindMaterial(item.material);
+	if (!material || !material->textured.has_value()) {
+		throw std::invalid_argument(
+			"SubmitQuad requires a textured material"
+		);
+	}
+
+	const auto& binding = item.baseColorOverride
+		? *item.baseColorOverride
+		: material->textured->baseColor;
+
+	if (binding.texture.IsValid() && !FindTexture(binding.texture)) {
+		throw std::invalid_argument(
+			"SubmitQuad received an invalid texture handle"
+		);
+	}
+
+	submittedQuads_.push_back(item);
 }
 
 Flit::FullscreenProgramHandle VulkanRenderer::CreateFullscreenProgram(const Flit::FullscreenProgramDesc& desc) {
@@ -715,6 +875,7 @@ void VulkanRenderer::SubmitDraw(const Flit::RenderDrawDesc &desc) {
 }
 
 void VulkanRenderer::ClearSubmission() {
+	submittedQuads_.clear();
 	submittedOpaque_.clear();
 	submittedTransparent_.clear();
 	submittedModels_.clear();
@@ -973,6 +1134,10 @@ void VulkanRenderer::BuildDrawContextFromSubmission() {
 
 			const MaterialResource* overrideMaterial = FindMaterial(item.material);
 
+			if (overrideMaterial && overrideMaterial->textured.has_value()) {
+				continue;
+			}
+
 			for (const auto& surface : meshResource->mesh->surfaces) {
 				RenderObject object{};
 				object.indexCount = surface.count;
@@ -1172,6 +1337,157 @@ void VulkanRenderer::draw_render_programs(VkCommandBuffer cmd) {
 		}
 
 		vkCmdDraw(cmd, submission.vertexCount, 1, submission.firstVertex, 0);
+	}
+}
+
+void VulkanRenderer::draw_textured(VkCommandBuffer cmd) {
+	VkViewport viewport{};
+	viewport.width = static_cast<float>(_drawExtent.width);
+	viewport.height = static_cast<float>(_drawExtent.height);
+	viewport.maxDepth = 1.0f;
+	vkCmdSetViewport(cmd, 0, 1, &viewport);
+
+	VkRect2D scissor{};
+	scissor.extent = _drawExtent;
+	vkCmdSetScissor(cmd, 0, 1, &scissor);
+
+	const auto drawMeshes = [&](const auto& items) {
+		for (const auto& item : items) {
+			const auto* material = FindMaterial(item.material);
+			if (!material || !material->textured.has_value()) {
+				continue;
+			}
+
+			const auto* mesh = FindMesh(item.mesh);
+			if (!mesh) {
+				continue;
+			}
+
+			const auto& binding = item.baseColorOverride
+				? *item.baseColorOverride
+				: material->textured->baseColor;
+
+			draw_textured_item(
+				cmd, *material, binding, item.transform,
+				glm::vec4{1.0f}, mesh
+			);
+		}
+	};
+
+	drawMeshes(submittedOpaque_);
+	drawMeshes(submittedTransparent_);
+
+	for (const auto& item : submittedQuads_) {
+		const auto* material = FindMaterial(item.material);
+		if (!material || !material->textured.has_value()) {
+			continue;
+		}
+
+		const auto& binding = item.baseColorOverride
+			? *item.baseColorOverride
+			: material->textured->baseColor;
+
+		const glm::mat4 local =
+			glm::translate(glm::vec3{-item.pivot * item.size, 0.0f}) *
+			glm::scale(glm::vec3{item.size, 1.0f});
+
+		draw_textured_item(
+			cmd, *material, binding, item.transform * local,
+			item.tint, nullptr
+		);
+	}
+}
+
+void VulkanRenderer::draw_textured_item(
+	VkCommandBuffer cmd,
+	const MaterialResource& material,
+	const Flit::TextureBinding& binding,
+	const glm::mat4& transform,
+	const glm::vec4& tint,
+	const MeshResource* mesh
+) {
+	const auto& desc = *material.textured;
+
+	const TextureResource* texture = nullptr;
+	if (binding.texture.IsValid()) {
+		texture = FindTexture(binding.texture);
+		if (!texture) {
+			throw std::runtime_error(
+				"Textured draw references a destoryed texture"
+			);
+		}
+	}
+
+	const VkImageView imageView = texture
+		? texture->image.imageView
+		: _whiteImage.imageView;
+	const VkSampler sampler =
+		desc.filter == Flit::TextureFilter::Nearest
+			? _defaultSamplerNearest
+			: _defaultSamplerLinear;
+
+	const VkDescriptorSet set = get_current_frame()._frameDescriptors.allocate(_device, material.textureLayout);
+
+	DescriptorWriter writer;
+	writer.write_image(
+		0,
+		imageView,
+		sampler,
+		VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+		VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+	);
+	writer.update_set(_device, set);
+
+	vkCmdBindPipeline(
+		cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, material.pipeline
+	);
+	vkCmdBindDescriptorSets(
+		cmd,
+		VK_PIPELINE_BIND_POINT_GRAPHICS,
+		material.layout,
+		0,
+		1,
+		&set,
+		0,
+		nullptr
+	);
+
+	TexturedPushConstants constants{};
+	constants.clipFromLocal = activeView_.proj * activeView_.view * transform;
+	constants.tint = desc.tint * tint;
+	constants.uvTransform = glm::vec4{
+		binding.uvOffset.x, binding.uvOffset.y,
+		binding.uvScale.x, binding.uvScale.y
+	};
+
+	if (mesh) {
+		constants.vertexBuffer = mesh->mesh->meshBuffers.vertexBufferAddress;
+	}
+
+	vkCmdPushConstants(
+		cmd,
+		material.layout,
+		VK_SHADER_STAGE_VERTEX_BIT,
+		0,
+		sizeof(constants),
+		&constants
+	);
+
+	if (mesh) {
+		vkCmdBindIndexBuffer(
+			cmd,
+			mesh->mesh->meshBuffers.indexBuffer.buffer,
+			0,
+			VK_INDEX_TYPE_UINT32
+		);
+
+		for (const auto& surface : mesh->mesh->surfaces) {
+			vkCmdDrawIndexed(
+				cmd, surface.count, 1, surface.startIndex, 0, 0
+			);
+		}
+	} else {
+		vkCmdDraw(cmd, 6, 1, 0, 0);
 	}
 }
 
@@ -1601,6 +1917,18 @@ void VulkanRenderer::cleanup() {
     	modelResources_.clear();
     	loadedScenes.clear();
 
+    	submittedQuads_.clear();
+    	for (auto& material : materialResources_) {
+    		if (!material || !material->textured.has_value()) {
+    			continue;
+    		}
+
+    		vkDestroyPipeline(_device, material->pipeline, nullptr);
+    		vkDestroyPipelineLayout(_device, material->layout, nullptr);
+    		vkDestroyDescriptorSetLayout(_device, material->textureLayout, nullptr);
+    	}
+    	materialResources_.clear();
+
         for (auto& program : renderPrograms_) {
             if (!program.has_value()) {
                 continue;
@@ -1786,6 +2114,7 @@ void VulkanRenderer::draw_main(const VkCommandBuffer cmd) {
 
 	draw_fullscreen_passes(cmd);
 	draw_geometry(cmd);
+	draw_textured(cmd);
 	draw_render_programs(cmd);
 
 	auto end = std::chrono::system_clock::now();

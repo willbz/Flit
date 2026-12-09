@@ -5,7 +5,7 @@
 
 #include <filesystem>
 
-#include "../../core/rendering/RenderTypes.h"
+#include "flit/core/rendering/RenderTypes.h"
 
 namespace Flit {
 

@@ -134,8 +134,12 @@ public:
 	void DestroyModel(Flit::ModelHandle handle) override;
 	void SubmitModel(const Flit::ModelRenderItem &item) override;
 
-	Flit::TextureHandle CreateTexture(const Flit::TextureDesc &desc) override;
+	Flit::TextureHandle CreateTexture(const Flit::TextureDesc& desc) override;
 	void DestroyTexture(Flit::TextureHandle handle) override;
+
+	Flit::MaterialHandle CreateMaterial(const Flit::MaterialDesc& desc) override;
+	void DestroyMaterial(Flit::MaterialHandle material) override;
+	void SubmitQuad(const Flit::QuadRenderItem& item) override;
 
 	Flit::BufferHandle CreateBuffer(Flit::BufferBindingType type, std::size_t size, const void *data) override;
 	void UpdateBuffer(Flit::BufferHandle handle, const void *data, std::size_t size, std::size_t offset) override;
@@ -165,8 +169,6 @@ public:
 	void ClearOverlayCallback() override {
 		overlayCallback_ = {};
 	}
-
-	[[nodiscard]] std::filesystem::path ResolveShaderPath(std::string_view shaderName) const;
 
     PFN_vkQueueSubmit2 pfnVkQueueSubmit2;
     FrameData _frames[FRAME_OVERLAP];
@@ -281,7 +283,12 @@ private:
 	};
 
 	struct MaterialResource {
-		MaterialInstance material;
+		MaterialInstance material{};
+
+		std::optional<Flit::MaterialDesc> textured;
+		VkPipeline pipeline = VK_NULL_HANDLE;
+		VkPipelineLayout layout = VK_NULL_HANDLE;
+		VkDescriptorSetLayout textureLayout = VK_NULL_HANDLE;
 	};
 
 	struct BufferResource {
@@ -358,6 +365,16 @@ private:
 	void draw_fullscreen_passes(VkCommandBuffer cmd);
 	void draw_render_programs(VkCommandBuffer cmd);
 
+	void draw_textured(VkCommandBuffer cmd);
+	void draw_textured_item(
+		VkCommandBuffer cmd,
+		const MaterialResource& material,
+		const Flit::TextureBinding& binding,
+		const glm::mat4& transform,
+		const glm::vec4& tint,
+		const MeshResource* mesh
+	);
+
 	[[nodiscard]] VkShaderModule LoadShaderModuleFromPath(const std::filesystem::path& shaderPath) const;
 
 	[[nodiscard]] VkPipelineLayout CreateGraphicsPipelineLayout(
@@ -389,6 +406,7 @@ private:
 	std::vector<Flit::RenderItem> submittedOpaque_;
 	std::vector<Flit::RenderItem> submittedTransparent_;
 	std::vector<Flit::ModelRenderItem> submittedModels_;
+	std::vector<Flit::QuadRenderItem> submittedQuads_;
 
 	std::vector<std::optional<FullscreenProgramResource>> fullscreenPrograms_;
 	std::vector<std::optional<RenderProgramResource>> renderPrograms_;

@@ -62,6 +62,8 @@ endfunction()
 flit_embed_vulkan_shader(mesh.vert flit_mesh_vert_spirv)
 flit_embed_vulkan_shader(mesh.frag flit_mesh_frag_spirv)
 flit_embed_vulkan_shader(fullscreen.vert flit_fullscreen_vert_spirv)
+flit_embed_vulkan_shader(textured.vert flit_textured_vert_spirv)
+flit_embed_vulkan_shader(textured.frag flit_textured_frag_spirv)
 
 add_custom_target(FlitVulkanShaders ALL
         DEPENDS ${SPIRV_BINARY_FILES}
