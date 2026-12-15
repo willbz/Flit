@@ -79,9 +79,9 @@ std::optional<AllocatedImage> load_image(VulkanRenderer* renderer, fastgltf::Ass
             },
             [&](fastgltf::sources::URI& filePath) {
                 assert(filePath.fileByteOffset == 0);
-                assert(filePath.uri.isLocalPath());
+                assert(filePath.uri->isLocalPath());
 
-                const std::string path(filePath.uri.path().begin(), filePath.uri.path().end());
+                const std::string path(filePath.uri->path().begin(), filePath.uri->path().end());
 
                 unsigned char* data = stbi_load(path.c_str(), &width, &height, &nrChannels, 4);
                 if (data) {
@@ -119,7 +119,7 @@ std::optional<AllocatedImage> load_image(VulkanRenderer* renderer, fastgltf::Ass
 
                 std::visit(fastgltf::visitor{
                     [&](fastgltf::sources::URI& filePath) {
-                        const std::string path(filePath.uri.path().begin(), filePath.uri.path().end());
+                        const std::string path(filePath.uri->path().begin(), filePath.uri->path().end());
                         unsigned char* data = stbi_load(path.c_str(), &width, &height, &nrChannels, 4);
                         if (data) {
                             VkExtent3D imagesize;
@@ -224,7 +224,6 @@ std::optional<std::shared_ptr<LoadedGLTF>> loadGltf(VulkanRenderer* renderer, co
     fastgltf::Parser parser{};
 
     constexpr auto gltfOptions =
-        fastgltf::Options::DontRequireValidAssetMember |
         fastgltf::Options::AllowDouble |
         fastgltf::Options::LoadExternalBuffers |
         fastgltf::Options::LoadExternalImages;
