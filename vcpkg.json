@@ -1,7 +1,7 @@
 {
   "name": "flit",
   "version-semver": "0.1.0",
-  "builtin-baseline": "04a9d8e5212d01ee1dd9478eadd9caade4f8b0d4",
+  "builtin-baseline": "cdf9806d2285c3a1894247ee2f53172f75f315e8",
   "overrides": [
     {
       "name": "sdl3",
@@ -61,8 +61,10 @@
       "dependencies": [
         "vulkan",
         {
-          "name" : "vulkan-loader",
-          "features": ["wayland"],
+          "name": "vulkan-loader",
+          "features": [
+            "wayland"
+          ],
           "platform": "linux"
         },
         "vulkan-utility-libraries",

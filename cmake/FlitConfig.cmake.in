@@ -10,6 +10,23 @@ if (@FLIT_BUILD_SDL_SYSTEM@)
     find_dependency(SDL3 CONFIG)
 endif()
 
+if(@FLIT_BUILD_IMAGE@)
+    find_path(
+        STB_INCLUDE_DIR
+        NAMES stb_image.h
+        REQUIRED
+    )
+
+    if(NOT TARGET stb::stb)
+        add_library(stb::stb INTERFACE IMPORTED)
+
+        set_target_properties(stb::stb PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${STB_INCLUDE_DIR}"
+        )
+    endif()
+endif()
+
+
 if(@FLIT_BUILD_AUDIO_SYSTEM@)
     find_path(
         MINIAUDIO_INCLUDE_DIR
